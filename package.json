@@ -1,0 +1,37 @@
+{
+  "name": "one-ume-regulatory-portal",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "build:all": "npm run preflight && npm run build && npm --prefix functions run build",
+    "deploy": "npm run preflight:deploy && npm run build:all && firebase deploy",
+    "preflight": "node scripts/preflight.mjs",
+    "preflight:deploy": "node scripts/preflight.mjs --deploy",
+    "test": "node --test",
+    "test:rules": "firebase emulators:exec --only firestore \"node --test emulator-tests/firestore-rules.spec.mjs\"",
+    "preflight:staging": "node scripts/preflight.mjs --staging",
+    "deploy:staging": "npm run preflight:staging && npm run build:all && firebase deploy --project staging --only firestore:rules,firestore:indexes,functions"
+  },
+  "dependencies": {
+    "firebase": "^11.0.2",
+    "lucide-react": "^0.468.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^7.1.1"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.18",
+    "@types/react-dom": "^18.3.5",
+    "@vitejs/plugin-react": "^4.3.4",
+    "typescript": "~5.7.2",
+    "vite": "^6.0.5",
+    "@firebase/rules-unit-testing": "^4.0.1"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

@@ -1,0 +1,117 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function staff() {
+      return signedIn() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.active == true;
+    }
+    function hasRole(roles) {
+      return staff() &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in roles;
+    }
+
+    match /applications/{applicationId} {
+      // Public submissions are created only by the callable Cloud Function (Admin SDK).
+      allow create: if false;
+      allow read: if hasRole(['super_admin','desk_manager','registration_officer','document_reviewer','finance_officer','auditor']);
+      // All application mutations use trusted callable functions for validation and audit logging.
+      allow update: if false;
+      allow delete: if hasRole(['super_admin']);
+    }
+
+    match /applicationEvents/{eventId} {
+      allow read: if hasRole(['super_admin','desk_manager','registration_officer','document_reviewer','finance_officer','auditor']);
+      allow write: if false;
+    }
+
+    match /documents/{documentId} {
+      // Client document metadata is read through verified callable functions only.
+      // Staff may inspect metadata; all mutations are performed by trusted functions.
+      allow read: if hasRole(['super_admin','desk_manager','registration_officer','document_reviewer','finance_officer','auditor']);
+      allow create, update, delete: if false;
+    }
+
+    match /filingAuthorities/{authorityId} {
+      allow read: if hasRole(['super_admin','desk_manager','registration_officer','document_reviewer','finance_officer','auditor']);
+      allow create, update, delete: if false;
+    }
+
+    // Phase 10: all regulatory filing mutations and client reads go through callable functions.
+    match /regulatoryFilings/{filingId} { allow read, write: if false; }
+    match /regulatoryFilingEvents/{eventId} { allow read, write: if false; }
+    match /regulatoryQueries/{queryId} { allow read, write: if false; }
+
+    match /auditLogs/{logId} {
+      allow read: if hasRole(['super_admin','auditor']);
+      allow write: if false;
+    }
+
+    match /invoices/{invoiceId} { allow read, write: if false; }
+    match /payments/{paymentId} { allow read, write: if false; }
+    match /paymentAttempts/{attemptId} { allow read, write: if false; }
+    match /refundRequests/{refundId} { allow read, write: if false; }
+    match /expenses/{expenseId} { allow read, write: if false; }
+    match /settlementReconciliations/{settlementId} { allow read, write: if false; }
+
+    // Phase 11 CRM data is accessible only through role-checked callable Functions.
+    match /crmClients/{id} { allow read, write: if false; }
+    match /crmLeads/{id} { allow read, write: if false; }
+    match /crmInteractions/{id} { allow read, write: if false; }
+    match /crmFollowUps/{id} { allow read, write: if false; }
+    match /operationsTasks/{id} { allow read, write: if false; }
+    match /operationsTaskReminders/{id} { allow read, write: if false; }
+    match /systemJobs/{id} { allow read, write: if false; }
+
+    match /serviceCatalog/{serviceId} {
+      allow read: if resource.data.active == true || hasRole(['super_admin','desk_manager','registration_officer','document_reviewer','finance_officer','auditor']);
+      allow write: if false;
+    }
+
+    // Phase 18: IPO Nigeria & IP Desk records are accessible only via role/ownership-checked callables.
+    match /ipMatters/{id} { allow read, write: if false; }
+    match /ipSearches/{id} { allow read, write: if false; }
+    match /ipAgents/{id} { allow read, write: if false; }
+
+    // Phase 19: Universal Signature and legal execution evidence records.
+    match /executionInstruments/{id} { allow read, write: if false; }
+    match /signingEvidence/{id} { allow read, write: if false; }
+
+    // Phase 20: Client profile, multi-business, messaging and quotations.
+    match /clientProfiles/{id} { allow read, write: if false; }
+    match /businessProfiles/{id} { allow read, write: if false; }
+    match /applicationMessages/{id} { allow read, write: if false; }
+    match /quotations/{id} { allow read, write: if false; }
+
+    // Phase 21: Dedicated multi-regulator Agent Registry and Workflow Rules.
+    match /agentRegistry/{id} { allow read, write: if false; }
+    match /workflowRules/{id} { allow read, write: if false; }
+
+    // Phase 24: Rate limiting, NDPA privacy requests and Security QA checks.
+    match /endpointRateLimits/{id} { allow read, write: if false; }
+    match /privacyRequests/{id} { allow read, write: if false; }
+    match /securityQaChecks/{id} { allow read, write: if false; }
+    // Phase 25: Production launch acceptance records and server-only provider secrets.
+    match /launchAcceptances/{id} { allow read, write: if false; }
+    match /systemSecrets/{id} { allow read, write: if false; }
+    match /clientDocuments/{id} {
+      allow read: if request.auth != null && resource.data.clientUid == request.auth.uid;
+      allow write: if false;
+    }
+    match /clientNotifications/{id} {
+      allow read: if request.auth != null && resource.data.clientUid == request.auth.uid;
+      allow write: if false;
+    }
+
+    match /users/{userId} {
+      allow read: if signedIn() && (request.auth.uid == userId || hasRole(['super_admin','desk_manager']));
+      // Staff accounts and role claims must be provisioned by a trusted Admin SDK process.
+      allow create, update, delete: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
