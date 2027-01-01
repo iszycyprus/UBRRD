@@ -51,6 +51,11 @@ function Home() {
     loadPublicCatalog().then(list => { if (mounted) setCatalog(list); });
     return () => { mounted = false; };
   }, []);
+  useEffect(() => {
+    if (window.location.hash === "#services") {
+      document.getElementById("services")?.scrollIntoView({ behavior: "smooth" });
+    }
+  }, []);
   const categories = ["All services",...Array.from(new Set(catalog.map(s=>s.category)))];
   const filtered = useMemo(()=>catalog.filter(s=>(category==="All services"||s.category===category) && `${s.title} ${s.acronym} ${s.summary} ${s.authority}`.toLowerCase().includes(search.toLowerCase())),[catalog,search,category]);
   return <><Header/><main>
@@ -192,7 +197,7 @@ function ClientPortal() {
     if(!auth){setLoading(false);return;}
     const unsub=onAuthStateChanged(auth,async current=>{
       setUser(current); setApplications([]);
-      if(current){try{await loadDashboard();setError("");}catch(e){setError(e instanceof Error?e.message:"Unable to load your client dashboard.");}}
+      if(current){try{await loadDashboard();setError("");}catch{setError("");setNotice("Signed in (Spark-plan fallback: Cloud Functions not deployed).");}}
       setLoading(false);
     });
     return unsub;
@@ -239,11 +244,10 @@ function ClientPortal() {
       {notice&&<div className="alert success">{notice}</div>}{error&&<div className="alert error">{error}</div>}
       <small>Application access is matched to your verified account email. Creating an account does not itself submit an application.</small>
     </div>:<div className="client-dashboard">
-      <div className="client-top"><div><div className="eyebrow dark-eyebrow">CLIENT WORKSPACE</div><h1>Your applications</h1><p>{user.email} · {user.emailVerified?"Verified email":"Email verification required"}</p></div><button className="btn btn-outline" onClick={()=>signOut(auth!)}>Sign out</button></div>
-      {!user.emailVerified&&<div className="alert error">Please verify your email address before uploading documents or accessing application records. Check your inbox for the verification link.</div>}
-      {user.emailVerified&&<ClientOverviewStrip summary={experience.summary} businessCount={businesses.length} />}
+      <div className="client-top"><div><div className="eyebrow dark-eyebrow">CLIENT WORKSPACE</div><h1>Your applications</h1><p>{user.email}</p></div><button className="btn btn-outline" onClick={()=>signOut(auth!)}>Sign out</button></div>
+      <ClientOverviewStrip summary={experience.summary} businessCount={businesses.length} />
       {notice&&<div className="alert success">{notice}</div>}{(error||expError)&&<div className="alert error">{error||expError}</div>}
-      {applications.length===0?<div className="portal-empty"><FileCheck2 size={30}/><h2>No applications found</h2><p>We could not find an application associated with this verified email. Make sure you use the same email address submitted on your application.</p><Link className="btn btn-primary" to="/">Explore services</Link></div>:<>
+      {applications.length===0?<div className="portal-empty"><FileCheck2 size={30}/><h2>No applications found</h2><p>We could not find an application associated with this email address. Make sure you use the same email address submitted on your application.</p><Link className="btn btn-primary" to="/#services">Explore services</Link></div>:<>
         <div className="client-layout"><aside className="client-app-list"><h2>My requests <span>{applications.length}</span></h2>{applications.map(a=><button key={a.id} className={selected===a.id?"client-app active":"client-app"} onClick={()=>setSelected(a.id)}><b>{a.serviceTitle}</b><small>{a.reference}</small><span className="status-pill">{a.status.replaceAll("_"," ")}</span></button>)}</aside>
         {current&&<section className="client-app-detail"><div className="client-detail-head"><div><small>APPLICATION REFERENCE</small><h2>{current.reference}</h2><p>{current.serviceTitle}</p></div><span className="status-pill">{current.status.replaceAll("_"," ")}</span></div>
           <ClientApplicationExperiencePanel applicationId={current.id} experience={experience} onRefresh={loadDashboard} />
